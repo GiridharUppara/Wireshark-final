@@ -6,3 +6,9 @@ __pycache__/
 *.pcapng
 *.cap
 analysis_results/
+
+# Health AI artifacts (keep plots/metrics, ignore large model)
+health_ai/artifacts/model.pkl
+health_ai/data/HAM10000_images_part_1/
+health_ai/data/HAM10000_images_part_2/
+health_ai/data/*.zip

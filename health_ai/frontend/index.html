@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Health Demo — Skin Lesion Analyzer</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-dark: #1e40af;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --success: #16a34a;
+      --bg: #f8fafc;
+      --card: #fff;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --text-muted: #64748b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.15);
+    }
+    header h1 { font-size: 1.3rem; font-weight: 700; }
+    header span { font-size: .85rem; opacity: .8; }
+    .badge {
+      background: rgba(255,255,255,.2);
+      border-radius: 999px;
+      padding: 2px 10px;
+      font-size: .75rem;
+    }
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 28px 20px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+    @media(max-width:700px){ main { grid-template-columns:1fr; } }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.05);
+    }
+    .card h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .upload-zone {
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      padding: 32px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+    }
+    .upload-zone:hover, .upload-zone.drag-over {
+      border-color: var(--primary);
+      background: #eff6ff;
+    }
+    .upload-zone input { display: none; }
+    .upload-zone .icon { font-size: 2.5rem; }
+    .upload-zone p { color: var(--text-muted); font-size: .88rem; margin-top: 6px; }
+    #preview-wrap { margin-top: 14px; display: none; }
+    #preview-img {
+      max-width: 100%;
+      max-height: 260px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: .9rem;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+      transition: opacity .15s;
+    }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:not(:disabled):hover { background: var(--primary-dark); }
+    .btn-secondary { background: #f1f5f9; color: var(--text); border: 1px solid var(--border); }
+
+    .action-row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+
+    #status-bar {
+      display: none;
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: .85rem;
+    }
+    .status-loading { background: #eff6ff; color: var(--primary); }
+    .status-error   { background: #fef2f2; color: var(--danger); }
+    .status-ok      { background: #f0fdf4; color: var(--success); }
+
+    .prob-bar-wrap { margin-bottom: 10px; }
+    .prob-label { display: flex; justify-content: space-between; font-size: .82rem; margin-bottom: 3px; }
+    .prob-bar-bg { height: 10px; background: #e2e8f0; border-radius: 5px; overflow: hidden; }
+    .prob-bar    { height: 100%; border-radius: 5px; transition: width .6s ease; }
+
+    .risk-badge {
+      display: inline-block;
+      padding: 3px 12px;
+      border-radius: 999px;
+      font-size: .8rem;
+      font-weight: 700;
+    }
+    .risk-Critical { background: #fef2f2; color: #b91c1c; border: 1px solid #fca5a5; }
+    .risk-High     { background: #fff7ed; color: #c2410c; border: 1px solid #fdba74; }
+    .risk-Medium   { background: #fefce8; color: #a16207; border: 1px solid #fde047; }
+    .risk-Low      { background: #f0fdf4; color: #15803d; border: 1px solid #86efac; }
+
+    .report-section { margin-bottom: 16px; }
+    .report-section h3 { font-size: .82rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
+    .report-section p  { font-size: .9rem; line-height: 1.6; }
+
+    .agent-steps { margin-top: 14px; }
+    .step-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: .82rem;
+    }
+    .step-item:last-child { border-bottom: none; }
+    .step-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--success);
+      margin-top: 5px;
+      flex-shrink: 0;
+    }
+    .step-name { font-weight: 600; color: var(--primary); }
+    .step-ms   { color: var(--text-muted); margin-left: auto; }
+
+    .disclaimer {
+      margin-top: 14px;
+      padding: 10px 14px;
+      background: #fff7ed;
+      border-left: 4px solid #f59e0b;
+      border-radius: 4px;
+      font-size: .8rem;
+      color: #92400e;
+      line-height: 1.5;
+    }
+
+    .full-span { grid-column: 1 / -1; }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 12px;
+    }
+    .metric-box {
+      padding: 14px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      text-align: center;
+    }
+    .metric-box .value { font-size: 1.5rem; font-weight: 800; color: var(--primary); }
+    .metric-box .label { font-size: .75rem; color: var(--text-muted); margin-top: 2px; }
+
+    footer {
+      text-align: center;
+      padding: 18px;
+      font-size: .78rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+<header>
+  <span class="icon">🩺</span>
+  <h1>AI Health Demo</h1>
+  <span>Skin Lesion Analyzer</span>
+  <span class="badge" id="llm-badge">Loading…</span>
+</header>
+
+<main>
+  <!-- Upload card -->
+  <div class="card">
+    <h2>📤 Upload Image</h2>
+    <div class="upload-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+      <input type="file" id="file-input" accept="image/*" />
+      <div class="icon">🖼️</div>
+      <p><strong>Click or drag & drop</strong> a skin lesion image<br/>(JPEG / PNG / WEBP · max 10 MB)</p>
+    </div>
+    <div id="preview-wrap">
+      <img id="preview-img" alt="preview" />
+    </div>
+    <div class="action-row">
+      <button class="btn btn-primary" id="btn-predict" disabled onclick="runPredict()">⚡ Quick Classify</button>
+      <button class="btn btn-primary" id="btn-analyze" disabled onclick="runAnalyze()">🤖 Full AI Analysis</button>
+      <button class="btn btn-secondary" onclick="clearAll()">✖ Clear</button>
+    </div>
+    <div id="status-bar"></div>
+  </div>
+
+  <!-- Classification result -->
+  <div class="card" id="result-card">
+    <h2>📊 Classification Result</h2>
+    <div id="result-content">
+      <p style="color:var(--text-muted);font-size:.88rem">Upload an image and click Classify to see results.</p>
+    </div>
+  </div>
+
+  <!-- Agent report -->
+  <div class="card full-span" id="agent-card" style="display:none">
+    <h2>🧠 Agentic Health Insights</h2>
+    <div id="agent-content"></div>
+  </div>
+
+  <!-- Model metrics -->
+  <div class="card full-span" id="metrics-card">
+    <h2>📈 Model Performance Metrics</h2>
+    <div id="metrics-content">
+      <p style="color:var(--text-muted);font-size:.88rem">Loading metrics…</p>
+    </div>
+  </div>
+</main>
+
+<footer>AI Health Demo · Skin Lesion Classification (HAM10000 / synthetic) · For demonstration only</footer>
+
+<script>
+const API = 'http://localhost:8000';
+let selectedFile = null;
+
+const CLASS_COLORS = {
+  mel:'#dc2626', bcc:'#ea580c', akiec:'#d97706',
+  bkl:'#16a34a', df:'#2563eb', nv:'#7c3aed', vasc:'#db2777'
+};
+
+// ── Health check ─────────────────────────────────────────────────────
+async function checkHealth() {
+  try {
+    const r = await fetch(`${API}/health`);
+    const d = await r.json();
+    const badge = document.getElementById('llm-badge');
+    badge.textContent = d.llm_configured ? '🟢 LLM Connected' : '🟡 Demo Mode';
+    badge.title = d.llm_configured ? 'Azure OpenAI configured' : 'No LLM — deterministic agent active';
+  } catch { document.getElementById('llm-badge').textContent = '🔴 Backend Offline'; }
+}
+
+// ── File handling ─────────────────────────────────────────────────────
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+
+fileInput.addEventListener('change', e => { if (e.target.files[0]) setFile(e.target.files[0]); });
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+  if (e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]);
+});
+
+function setFile(f) {
+  selectedFile = f;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    document.getElementById('preview-img').src = ev.target.result;
+    document.getElementById('preview-wrap').style.display = 'block';
+  };
+  reader.readAsDataURL(f);
+  document.getElementById('btn-predict').disabled = false;
+  document.getElementById('btn-analyze').disabled = false;
+  clearResults();
+}
+
+function clearAll() {
+  selectedFile = null;
+  fileInput.value = '';
+  document.getElementById('preview-wrap').style.display = 'none';
+  document.getElementById('btn-predict').disabled = true;
+  document.getElementById('btn-analyze').disabled = true;
+  clearResults();
+  setStatus('', '');
+}
+
+function clearResults() {
+  document.getElementById('result-content').innerHTML =
+    '<p style="color:var(--text-muted);font-size:.88rem">Upload an image and click Classify to see results.</p>';
+  document.getElementById('agent-card').style.display = 'none';
+}
+
+// ── Status ────────────────────────────────────────────────────────────
+function setStatus(msg, type) {
+  const el = document.getElementById('status-bar');
+  el.textContent = msg;
+  el.className = '';
+  if (type) { el.style.display = 'block'; el.classList.add('status-' + type); }
+  else el.style.display = 'none';
+}
+
+function setBtnsDisabled(v) {
+  document.getElementById('btn-predict').disabled = v;
+  document.getElementById('btn-analyze').disabled = v;
+}
+
+// ── Quick classify ─────────────────────────────────────────────────────
+async function runPredict() {
+  if (!selectedFile) return;
+  setBtnsDisabled(true);
+  setStatus('⚡ Running classification…', 'loading');
+  const form = new FormData(); form.append('file', selectedFile);
+  try {
+    const r = await fetch(`${API}/api/predict`, { method: 'POST', body: form });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || 'Server error');
+    renderClassification(d);
+    setStatus(`✅ Done in ${d.latency_ms}ms`, 'ok');
+  } catch(e) { setStatus('❌ ' + e.message, 'error'); }
+  finally { setBtnsDisabled(false); if (selectedFile) { document.getElementById('btn-predict').disabled=false; document.getElementById('btn-analyze').disabled=false; } }
+}
+
+// ── Full analysis ──────────────────────────────────────────────────────
+async function runAnalyze() {
+  if (!selectedFile) return;
+  setBtnsDisabled(true);
+  setStatus('🤖 Running agentic analysis pipeline…', 'loading');
+  const form = new FormData(); form.append('file', selectedFile);
+  try {
+    const r = await fetch(`${API}/api/analyze`, { method: 'POST', body: form });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || 'Server error');
+    renderClassification(d.classification);
+    renderAgentReport(d);
+    setStatus(`✅ Done — agent ${d.used_llm ? '(LLM)' : '(deterministic)'} in ${d.total_agent_ms}ms`, 'ok');
+  } catch(e) { setStatus('❌ ' + e.message, 'error'); }
+  finally { setBtnsDisabled(false); if (selectedFile) { document.getElementById('btn-predict').disabled=false; document.getElementById('btn-analyze').disabled=false; } }
+}
+
+// ── Render classification ──────────────────────────────────────────────
+function renderClassification(d) {
+  const html = `
+    <div style="margin-bottom:12px">
+      <span style="font-size:.78rem;color:var(--text-muted)">Predicted</span><br/>
+      <span style="font-size:1.4rem;font-weight:800;color:${CLASS_COLORS[d.predicted_class]||'var(--primary)'}">${d.predicted_class.toUpperCase()}</span>
+      <span style="font-size:.85rem;color:var(--text-muted);margin-left:8px">${(d.confidence*100).toFixed(1)}% confidence</span>
+    </div>
+    <div>${Object.entries(d.probabilities).sort((a,b)=>b[1]-a[1]).map(([cls,p])=>`
+      <div class="prob-bar-wrap">
+        <div class="prob-label"><span>${cls}</span><span>${(p*100).toFixed(1)}%</span></div>
+        <div class="prob-bar-bg"><div class="prob-bar" style="width:${(p*100).toFixed(1)}%;background:${CLASS_COLORS[cls]||'#94a3b8'}"></div></div>
+      </div>`).join('')}
+    </div>
+    <p style="font-size:.75rem;color:var(--text-muted);margin-top:10px">Inference latency: ${d.latency_ms}ms</p>`;
+  document.getElementById('result-content').innerHTML = html;
+}
+
+// ── Render agent report ────────────────────────────────────────────────
+function renderAgentReport(d) {
+  const rep = d.agent_report;
+  const riskClass = 'risk-' + (rep.risk_level || 'Low');
+  const urgencyBar = '█'.repeat(rep.urgency_score||0) + '░'.repeat(5-(rep.urgency_score||0));
+  const stepsHtml = d.agent_steps.map(s => `
+    <div class="step-item">
+      <div class="step-dot"></div>
+      <div><span class="step-name">${s.tool}</span></div>
+      <span class="step-ms">${s.duration_ms}ms</span>
+    </div>`).join('');
+
+  const html = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;flex-wrap:wrap">
+      <div>
+        <div class="report-section">
+          <h3>Condition</h3>
+          <p><strong>${rep.predicted_condition||''}</strong>
+          ${rep.icd10 ? `<span style="font-size:.75rem;color:var(--text-muted);margin-left:6px">ICD-10: ${rep.icd10}</span>` : ''}</p>
+        </div>
+        <div class="report-section">
+          <h3>Description</h3>
+          <p>${rep.description||''}</p>
+        </div>
+        <div class="report-section">
+          <h3>Risk Level</h3>
+          <span class="risk-badge ${riskClass}">${rep.risk_level||'Unknown'}</span>
+          <span style="font-size:.85rem;margin-left:10px;font-family:monospace">${urgencyBar} ${rep.urgency_score}/5</span>
+        </div>
+        <div class="report-section">
+          <h3>Recommendation</h3>
+          <p>${rep.recommendation||''}</p>
+        </div>
+        ${rep.seek_care_now ? '<div style="padding:10px;background:#fef2f2;border-radius:8px;font-weight:700;color:#b91c1c">🚨 Seek medical care promptly</div>' : ''}
+        ${rep.llm_summary ? `<div class="report-section" style="margin-top:14px"><h3>AI Summary</h3><p>${rep.llm_summary}</p></div>` : ''}
+      </div>
+      <div>
+        <h3 style="font-size:.82rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Agent Steps</h3>
+        <div class="agent-steps">${stepsHtml}</div>
+        <p style="font-size:.75rem;color:var(--text-muted);margin-top:8px">Total: ${d.total_agent_ms}ms · ${d.used_llm ? 'LLM-augmented' : 'Deterministic'}</p>
+      </div>
+    </div>
+    <div class="disclaimer">${rep.disclaimer||''}</div>`;
+
+  document.getElementById('agent-content').innerHTML = html;
+  document.getElementById('agent-card').style.display = 'block';
+}
+
+// ── Load metrics ───────────────────────────────────────────────────────
+async function loadMetrics() {
+  try {
+    const r = await fetch(`${API}/api/metrics`);
+    if (!r.ok) { document.getElementById('metrics-content').innerHTML = '<p style="color:var(--text-muted);font-size:.88rem">No metrics yet. Run training first: <code>python -m health_ai.ml_pipeline.train</code></p>'; return; }
+    const d = await r.json();
+    const t = d.test || {};
+    const train = d.training_summary || d;
+    const html = `
+      <div class="metrics-grid">
+        <div class="metric-box"><div class="value">${(t.accuracy*100||0).toFixed(1)}%</div><div class="label">Test Accuracy</div></div>
+        <div class="metric-box"><div class="value">${(t.macro_f1||0).toFixed(3)}</div><div class="label">Macro F1</div></div>
+        <div class="metric-box"><div class="value">${t.roc_auc_macro_ovr ? (t.roc_auc_macro_ovr).toFixed(3) : 'N/A'}</div><div class="label">ROC-AUC (macro)</div></div>
+        <div class="metric-box"><div class="value">${d.n_total||'?'}</div><div class="label">Total Samples</div></div>
+        <div class="metric-box"><div class="value">${d.inference_latency_ms_per_sample ? d.inference_latency_ms_per_sample.toFixed(2)+'ms' : '?'}</div><div class="label">Latency/Sample</div></div>
+        <div class="metric-box"><div class="value">${d.throughput_samples_per_s ? Math.round(d.throughput_samples_per_s)+'/s' : '?'}</div><div class="label">Throughput</div></div>
+      </div>
+      <div style="margin-top:16px;display:flex;gap:14px;flex-wrap:wrap">
+        <a href="${API}/api/artifacts/confusion_matrix.png" target="_blank" class="btn btn-secondary" style="font-size:.82rem">📊 Confusion Matrix</a>
+        <a href="${API}/api/artifacts/roc_curves.png" target="_blank" class="btn btn-secondary" style="font-size:.82rem">📈 ROC Curves</a>
+        <a href="${API}/api/metrics" target="_blank" class="btn btn-secondary" style="font-size:.82rem">📄 metrics.json</a>
+      </div>`;
+    document.getElementById('metrics-content').innerHTML = html;
+  } catch { document.getElementById('metrics-content').innerHTML = '<p style="color:var(--text-muted);font-size:.88rem">Backend not reachable — start with <code>uvicorn health_ai.backend.main:app --reload</code></p>'; }
+}
+
+// ── Init ──────────────────────────────────────────────────────────────
+checkHealth();
+loadMetrics();
+</script>
+</body>
+</html>

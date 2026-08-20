@@ -1,0 +1,19 @@
+{
+  "dataset": "synthetic",
+  "n_total": 700,
+  "n_train": 490,
+  "n_val": 105,
+  "n_test": 105,
+  "train_time_s": 0.692,
+  "inference_latency_ms_per_sample": 1.3124,
+  "throughput_samples_per_s": 761.9,
+  "val": {
+    "accuracy": 0.981,
+    "macro_f1": 0.7076
+  },
+  "test": {
+    "accuracy": 0.981,
+    "macro_f1": 0.7076,
+    "roc_auc_macro_ovr": 1.0
+  }
+}
